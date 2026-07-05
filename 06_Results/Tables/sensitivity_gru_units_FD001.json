@@ -1,0 +1,55 @@
+{
+  "subset": "FD001",
+  "parameter": "gru_units",
+  "sequence_length": 80,
+  "best_by_phm08_score": {
+    "subset": "FD001",
+    "sequence_length": 80,
+    "gru_units": 64,
+    "rmse": 10.652328665857397,
+    "mae": 7.978284825019569,
+    "phm08_score": 4152.95957907931
+  },
+  "best_by_rmse": {
+    "subset": "FD001",
+    "sequence_length": 80,
+    "gru_units": 128,
+    "rmse": 10.13589152193361,
+    "mae": 7.154268140869447,
+    "phm08_score": 5038.911869034702
+  },
+  "all_results": [
+    {
+      "subset": "FD001",
+      "sequence_length": 80,
+      "gru_units": 16,
+      "rmse": 15.13575623938583,
+      "mae": 11.456964392978024,
+      "phm08_score": 9531.571000435635
+    },
+    {
+      "subset": "FD001",
+      "sequence_length": 80,
+      "gru_units": 32,
+      "rmse": 10.518050825639769,
+      "mae": 8.034405064199824,
+      "phm08_score": 4239.264921834571
+    },
+    {
+      "subset": "FD001",
+      "sequence_length": 80,
+      "gru_units": 64,
+      "rmse": 10.652328665857397,
+      "mae": 7.978284825019569,
+      "phm08_score": 4152.95957907931
+    },
+    {
+      "subset": "FD001",
+      "sequence_length": 80,
+      "gru_units": 128,
+      "rmse": 10.13589152193361,
+      "mae": 7.154268140869447,
+      "phm08_score": 5038.911869034702
+    }
+  ]
+}

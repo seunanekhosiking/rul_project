@@ -1,0 +1,87 @@
+{
+  "subset": "FD001",
+  "sequence_length": 50,
+  "gru_stage": {
+    "rmse": 11.235778688387972,
+    "mae": 8.503592359696585,
+    "phm08_score": 5886.807107126309
+  },
+  "ranking_metric": "phm08_score",
+  "best": {
+    "candidate": "very_conservative",
+    "params": {
+      "n_estimators": 80,
+      "max_depth": 1,
+      "learning_rate": 0.03,
+      "subsample": 0.9,
+      "colsample_bytree": 0.9,
+      "reg_alpha": 1.0,
+      "reg_lambda": 20.0
+    },
+    "rmse": 11.222324877393133,
+    "mae": 8.176727917954373,
+    "phm08_score": 6832.910607977578
+  },
+  "all_results": [
+    {
+      "candidate": "very_conservative",
+      "params": {
+        "n_estimators": 80,
+        "max_depth": 1,
+        "learning_rate": 0.03,
+        "subsample": 0.9,
+        "colsample_bytree": 0.9,
+        "reg_alpha": 1.0,
+        "reg_lambda": 20.0
+      },
+      "rmse": 11.222324877393133,
+      "mae": 8.176727917954373,
+      "phm08_score": 6832.910607977578
+    },
+    {
+      "candidate": "shallow_low_lr",
+      "params": {
+        "n_estimators": 100,
+        "max_depth": 2,
+        "learning_rate": 0.02,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_alpha": 0.1,
+        "reg_lambda": 5.0
+      },
+      "rmse": 11.301595388631814,
+      "mae": 8.195985131862672,
+      "phm08_score": 7024.186329170319
+    },
+    {
+      "candidate": "shallow_medium_lr",
+      "params": {
+        "n_estimators": 150,
+        "max_depth": 2,
+        "learning_rate": 0.05,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_alpha": 0.1,
+        "reg_lambda": 5.0
+      },
+      "rmse": 11.491881310398512,
+      "mae": 8.334498437371069,
+      "phm08_score": 7464.005880229013
+    },
+    {
+      "candidate": "moderate_regularized",
+      "params": {
+        "n_estimators": 200,
+        "max_depth": 3,
+        "learning_rate": 0.03,
+        "subsample": 0.7,
+        "colsample_bytree": 0.8,
+        "reg_alpha": 0.5,
+        "reg_lambda": 10.0
+      },
+      "rmse": 11.559198184677994,
+      "mae": 8.370299921799631,
+      "phm08_score": 7614.947060092185
+    }
+  ]
+}

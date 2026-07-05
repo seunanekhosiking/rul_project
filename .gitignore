@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local/editor/system files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.agents/
+.codex/
+
+# Data files are reproducible through download/preprocess scripts
+03_Data/Raw/
+03_Data/Processed/
+03_Data/External/
+
+# Trained/generated model binaries
+04_Model_Development/**/*.keras
+04_Model_Development/**/*.joblib
+04_Model_Development/**/*.h5
+04_Model_Development/**/*.pkl
+
+# Runtime logs/caches
+06_Results/Logs/
+*.log
+
+# Keep result tables and figures tracked
+!06_Results/Tables/
+!06_Results/Figures/
+

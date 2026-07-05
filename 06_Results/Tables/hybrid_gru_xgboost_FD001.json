@@ -1,0 +1,15 @@
+{
+  "subset": "FD001",
+  "model": "gru_xgboost_hybrid",
+  "sequence_length": 50,
+  "gru_stage": {
+    "rmse": 11.235778688387972,
+    "mae": 8.503592359696585,
+    "phm08_score": 5886.807107126309
+  },
+  "hybrid": {
+    "rmse": 11.730182634185299,
+    "mae": 8.497115559388904,
+    "phm08_score": 7986.186518220756
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "rmse": 30.07861437780812,
+  "mae": 22.57703304771454,
+  "phm08_score": 8257.737243798521,
+  "subset": "FD004",
+  "model": "xgboost_official_test",
+  "n_test_units": 248
+}

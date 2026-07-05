@@ -1,0 +1,8 @@
+{
+  "rmse": 11.074125753560851,
+  "mae": 7.881501901235287,
+  "phm08_score": 7225.072460460031,
+  "subset": "FD003",
+  "model": "gru_baseline",
+  "sequence_length": 50
+}
