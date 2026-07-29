@@ -160,6 +160,8 @@ The first hybrid model was implemented in:
 
 The hybrid implementation has two stages.
 
+![Figure 4.1: Implemented two-stage GRU-XGBoost residual correction architecture](../../06_Results/Figures/hybrid_architecture.png)
+
 In the first stage, a GRU model is trained to predict RUL from sequence windows. The GRU produces an initial prediction for each sequence.
 
 In the second stage, XGBoost is trained to predict the residual error:
@@ -276,4 +278,3 @@ The implementation produced the following main output types:
 ## 4.14 Summary
 
 The implementation converted the approved research design into a reproducible Python workflow. Scripts were created for downloading and extracting the dataset, preprocessing CMAPSS subsets, training XGBoost and GRU baselines, evaluating the GRU-XGBoost hybrid, tuning residual correction, running sensitivity analysis, and generating report-ready summaries. The implementation provides a traceable link between the methodology, the experimental results, and the final report.
-

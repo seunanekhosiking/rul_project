@@ -1,0 +1,47 @@
+\chapter*{Declaration}
+I declare that this research report is my own work and that all sources used or quoted have been indicated and acknowledged by means of complete references.
+
+\chapter*{Abstract}
+Remaining Useful Life (RUL) prediction is an important task in Prognostics and Health Management because it supports predictive maintenance, reduces unplanned downtime, and improves safety. This study investigates RUL prediction on the NASA CMAPSS turbofan engine dataset using XGBoost, Gated Recurrent Unit (GRU), and a two-stage GRU-XGBoost hybrid model. The hybrid model uses GRU for temporal RUL prediction and XGBoost for residual correction.
+
+The study implements a reproducible Python workflow for data preprocessing, baseline modelling, hybrid modelling, sensitivity analysis, and official CMAPSS test-set evaluation. Validation experiments showed that GRU performed strongly across the CMAPSS subsets, especially by PHM08 Score. However, official test-set evaluation produced subset-dependent results: FD001 was metric-dependent, FD002 favoured XGBoost, FD003 favoured GRU, and FD004 was mixed. The hybrid model did not automatically outperform standalone GRU, but residual shrinkage showed useful trade-offs between average error and safety-weighted error. Sensitivity analysis showed that sequence length and GRU units significantly affect performance.
+
+The findings demonstrate that RUL model selection depends on metric choice, dataset complexity, and hyperparameter configuration. The study concludes that hybrid residual correction must be tuned carefully and should not be assumed superior without multi-metric and cross-subset evaluation.
+
+\chapter*{Acknowledgements}
+I would like to thank my supervisor, Prof. M. Sumbwanyambe, for guidance during the research process. I also acknowledge the University of South Africa for the academic environment in which this work was developed.
+
+\chapter*{List of Abbreviations}
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for List of Abbreviations}\\
+\hline
+Abbreviation & Meaning \\
+\hline
+\endfirsthead
+\hline
+Abbreviation & Meaning \\
+\hline
+\endhead
+CMAPSS & Commercial Modular Aero-Propulsion System Simulation \\
+\hline
+FD & Fault Data subset \\
+\hline
+GRU & Gated Recurrent Unit \\
+\hline
+MAE & Mean Absolute Error \\
+\hline
+PHM & Prognostics and Health Management \\
+\hline
+RMSE & Root Mean Square Error \\
+\hline
+RUL & Remaining Useful Life \\
+\hline
+XGBoost & Extreme Gradient Boosting \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}

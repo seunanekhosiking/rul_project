@@ -1,0 +1,378 @@
+\chapter{Implementation}
+
+\section{4.1 Introduction}
+
+This chapter describes the practical implementation of the RUL prediction system. The implementation follows the methodology described in Chapter 3 and converts the research design into executable scripts, reusable Python modules, generated datasets, trained models, and recorded experimental outputs.
+
+The implementation was designed around reproducibility. Each major stage of the project can be executed from a script, and generated outputs are stored in predictable project folders. This makes it possible to repeat preprocessing, rerun model training, regenerate result tables, and update report summaries as new experiments are completed.
+
+\section{4.2 Development Environment}
+
+The project was implemented in Python 3.11 on Windows. The main Python libraries used were:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for 4.2 Development Environment}\\
+\hline
+Library & Purpose \\
+\hline
+\endfirsthead
+\hline
+Library & Purpose \\
+\hline
+\endhead
+\texttt{pandas} & Loading, cleaning, and saving tabular CMAPSS data \\
+\hline
+\texttt{numpy} & Numerical operations \\
+\hline
+\texttt{scikit-learn} & Data splitting and feature scaling \\
+\hline
+\texttt{xgboost} & XGBoost baseline and residual correction model \\
+\hline
+\texttt{tensorflow} & GRU neural network implementation \\
+\hline
+\texttt{matplotlib} & Sensitivity-analysis plots \\
+\hline
+\texttt{joblib} & Saving XGBoost models \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+Dependencies were recorded in \texttt{requirements.txt} to support environment recreation.
+
+\section{4.3 Project Structure}
+
+The implementation uses the following main folders:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for 4.3 Project Structure}\\
+\hline
+Folder & Description \\
+\hline
+\endfirsthead
+\hline
+Folder & Description \\
+\hline
+\endhead
+\texttt{03\_Data/Raw} & Raw CMAPSS data files extracted from the NASA archive \\
+\hline
+\texttt{03\_Data/Processed} & Processed train and validation CSV files \\
+\hline
+\texttt{04\_Model\_Development} & Saved trained model files \\
+\hline
+\texttt{05\_Experiments} & Experiment planning and tracking \\
+\hline
+\texttt{06\_Results/Figures} & Generated plots \\
+\hline
+\texttt{06\_Results/Tables} & JSON, CSV, and Markdown result summaries \\
+\hline
+\texttt{07\_Report/Drafts} & Draft report chapters \\
+\hline
+\texttt{09\_Code/Scripts} & Executable experiment scripts \\
+\hline
+\texttt{09\_Code/src/rul\_project} & Reusable project modules \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+This structure separates raw data, processed data, executable code, results, and report drafts.
+
+\section{4.4 Reusable Code Modules}
+
+Reusable functionality was placed under \texttt{09\_Code/src/rul\_project}.
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for 4.4 Reusable Code Modules}\\
+\hline
+Module & Main Function \\
+\hline
+\endfirsthead
+\hline
+Module & Main Function \\
+\hline
+\endhead
+\texttt{config.py} & Project paths, CMAPSS column names, constants, and directory creation \\
+\hline
+\texttt{data.py} & CMAPSS loading, RUL construction, train-validation splitting, and feature scaling \\
+\hline
+\texttt{features.py} & Sequence-window generation for GRU models \\
+\hline
+\texttt{metrics.py} & RMSE, MAE, PHM08 Score, and metric report generation \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+Separating these utilities from the experiment scripts reduces duplication and makes the implementation easier to maintain.
+
+\section{4.5 Data Download and Extraction}
+
+The dataset was downloaded using:
+
+\begin{verbatim}
+09_Code/Scripts/download_cmapss.py
+\end{verbatim}
+
+The NASA archive contains a nested compressed file. The download script handles this by extracting the outer archive, detecting nested zip files, extracting them, and copying the CMAPSS text files into \texttt{03\_Data/Raw}.
+
+After extraction, the raw directory contains files such as:
+
+\begin{verbatim}
+train_FD001.txt
+train_FD002.txt
+train_FD003.txt
+train_FD004.txt
+\end{verbatim}
+
+\section{4.6 Preprocessing Implementation}
+
+Preprocessing was executed using:
+
+\begin{verbatim}
+09_Code/Scripts/preprocess_cmapss.py
+\end{verbatim}
+
+The script accepts a subset argument, for example:
+
+\begin{verbatim}
+python 09_Code/Scripts/preprocess_cmapss.py --subset FD001
+\end{verbatim}
+
+For each subset, the script:
+
+\begin{enumerate}
+\item Loads the raw CMAPSS training file.
+\item Assigns descriptive column names.
+\item Calculates capped RUL values.
+\item Splits data by engine unit into training and validation sets.
+\item Fits a \texttt{StandardScaler} on the training features.
+\item Applies the scaler to training and validation features.
+\item Saves the processed files to \texttt{03\_Data/Processed/<subset>}.
+\end{enumerate}
+
+The generated files are:
+
+\begin{verbatim}
+train_tabular.csv
+validation_tabular.csv
+\end{verbatim}
+
+\section{4.7 XGBoost Baseline Implementation}
+
+The XGBoost baseline was implemented in:
+
+\begin{verbatim}
+09_Code/Scripts/train_xgboost_baseline.py
+\end{verbatim}
+
+The script loads the processed tabular training and validation files for the chosen subset. It trains an \texttt{XGBRegressor} using standardised operational settings and sensor measurements as input features. The trained model is saved under:
+
+\begin{verbatim}
+04_Model_Development/XGBoost
+\end{verbatim}
+
+The validation metrics are saved as JSON files in:
+
+\begin{verbatim}
+06_Results/Tables
+\end{verbatim}
+
+The XGBoost baseline was run on FD001, FD002, FD003, and FD004.
+
+\section{4.8 GRU Baseline Implementation}
+
+The GRU baseline was implemented in:
+
+\begin{verbatim}
+09_Code/Scripts/train_gru_baseline.py
+\end{verbatim}
+
+This script converts processed tabular data into sliding windows using the sequence-generation utilities in \texttt{features.py}. Each sequence consists of a fixed number of cycles, and the target is the RUL at the final cycle of the sequence.
+
+The GRU model consists of:
+
+\begin{enumerate}
+\item an input layer,
+\item a GRU layer,
+\item a dense hidden layer,
+\item a single linear output neuron.
+\end{enumerate}
+
+The model is trained with the Adam optimiser and early stopping. After training, validation predictions are evaluated using RMSE, MAE, and PHM08 Score. The trained Keras model is saved under:
+
+\begin{verbatim}
+04_Model_Development/GRU
+\end{verbatim}
+
+The GRU baseline was run on FD001, FD002, FD003, and FD004.
+
+\section{4.9 GRU-XGBoost Hybrid Implementation}
+
+The first hybrid model was implemented in:
+
+\begin{verbatim}
+09_Code/Scripts/train_hybrid_gru_xgboost.py
+\end{verbatim}
+
+The hybrid implementation has two stages.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/hybrid_architecture.png}
+\caption{Figure 4.1: Implemented two-stage GRU-XGBoost residual correction architecture}
+\end{figure}
+
+In the first stage, a GRU model is trained to predict RUL from sequence windows. The GRU produces an initial prediction for each sequence.
+
+In the second stage, XGBoost is trained to predict the residual error:
+
+\begin{verbatim}
+residual = actual_RUL - GRU_prediction
+\end{verbatim}
+
+The residual model receives the final-cycle tabular features and the GRU prediction as inputs. The final hybrid prediction is:
+
+\begin{verbatim}
+hybrid_prediction = GRU_prediction + predicted_residual
+\end{verbatim}
+
+The hybrid model was initially evaluated on FD001.
+
+\section{4.10 Hybrid Tuning and Residual Shrinkage}
+
+Two additional scripts were implemented to investigate why the initial hybrid did not improve PHM08 Score.
+
+The residual XGBoost tuning script is:
+
+\begin{verbatim}
+09_Code/Scripts/tune_hybrid_residual_xgboost.py
+\end{verbatim}
+
+This script trains one GRU stage and then evaluates several conservative XGBoost residual configurations.
+
+The residual shrinkage script is:
+
+\begin{verbatim}
+09_Code/Scripts/tune_hybrid_residual_shrinkage.py
+\end{verbatim}
+
+This script applies different shrinkage values to the predicted residual:
+
+\begin{verbatim}
+hybrid_prediction = GRU_prediction + alpha * predicted_residual
+\end{verbatim}
+
+The shrinkage experiment tested values from 0.00 to 1.00. This implementation allowed the study to identify how residual correction strength affects RMSE, MAE, and PHM08 Score.
+
+\section{4.11 Sensitivity Analysis Implementation}
+
+Two GRU sensitivity-analysis scripts were implemented.
+
+The sequence-length sensitivity script is:
+
+\begin{verbatim}
+09_Code/Scripts/sensitivity_gru_sequence_length.py
+\end{verbatim}
+
+It evaluates sequence lengths:
+
+\begin{verbatim}
+20, 30, 40, 50, 60, 70, 80
+\end{verbatim}
+
+The GRU-units sensitivity script is:
+
+\begin{verbatim}
+09_Code/Scripts/sensitivity_gru_units.py
+\end{verbatim}
+
+It fixes sequence length at 80 cycles and evaluates:
+
+\begin{verbatim}
+16, 32, 64, 128
+\end{verbatim}
+
+Both scripts save:
+
+\begin{itemize}
+\item JSON result summaries,
+\item CSV result tables,
+\item PNG sensitivity plots.
+\end{itemize}
+
+The generated plots are stored in:
+
+\begin{verbatim}
+06_Results/Figures
+\end{verbatim}
+
+\section{4.12 Result Summary Generation}
+
+A report-summary script was implemented:
+
+\begin{verbatim}
+09_Code/Scripts/make_results_summary.py
+\end{verbatim}
+
+This script creates a Markdown summary of the main experimental findings and writes it to:
+
+\begin{verbatim}
+06_Results/Tables/chapter_5_results_summary_draft.md
+\end{verbatim}
+
+This keeps the report draft aligned with the experimental outputs and reduces the chance of copying incorrect metric values manually.
+
+\section{4.13 Implementation Outputs}
+
+The implementation produced the following main output types:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for 4.13 Implementation Outputs}\\
+\hline
+Output Type & Location \\
+\hline
+\endfirsthead
+\hline
+Output Type & Location \\
+\hline
+\endhead
+Processed datasets & \texttt{03\_Data/Processed} \\
+\hline
+Trained XGBoost models & \texttt{04\_Model\_Development/XGBoost} \\
+\hline
+Trained GRU models & \texttt{04\_Model\_Development/GRU} \\
+\hline
+Hybrid model components & \texttt{04\_Model\_Development/Hybrid} \\
+\hline
+Metric JSON files & \texttt{06\_Results/Tables} \\
+\hline
+Sensitivity CSV files & \texttt{06\_Results/Tables} \\
+\hline
+Sensitivity plots & \texttt{06\_Results/Figures} \\
+\hline
+Report drafts & \texttt{07\_Report/Drafts} \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+\section{4.14 Summary}
+
+The implementation converted the approved research design into a reproducible Python workflow. Scripts were created for downloading and extracting the dataset, preprocessing CMAPSS subsets, training XGBoost and GRU baselines, evaluating the GRU-XGBoost hybrid, tuning residual correction, running sensitivity analysis, and generating report-ready summaries. The implementation provides a traceable link between the methodology, the experimental results, and the final report.

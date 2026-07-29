@@ -6,6 +6,8 @@ This chapter describes the methodology used to evaluate Remaining Useful Life (R
 
 The methodology is designed to answer the research questions by comparing predictive accuracy, safety-weighted prediction quality, robustness across CMAPSS subsets, and sensitivity to important model hyperparameters.
 
+![Figure 3.1: Research methodology workflow from CMAPSS acquisition to reporting](../../06_Results/Figures/methodology_workflow.png)
+
 ## 3.2 Dataset
 
 The study uses the NASA Commercial Modular Aero-Propulsion System Simulation (CMAPSS) dataset. CMAPSS contains simulated run-to-failure trajectories for turbofan engines. Each engine unit is observed over multiple operating cycles until failure. Each row contains the engine unit number, cycle number, three operational settings, and twenty-one sensor measurements.
@@ -20,6 +22,8 @@ Four CMAPSS subsets were used:
 | FD004 | 6 | 2 | High |
 
 These subsets allow the study to evaluate model behaviour under increasing operational and fault complexity.
+
+![Figure 3.2: CMAPSS subset complexity in terms of operating conditions and fault modes](../../06_Results/Figures/cmapss_subset_complexity.png)
 
 ## 3.3 Data Acquisition and Organisation
 
@@ -215,4 +219,3 @@ Key reproducibility measures include:
 ## 3.14 Summary
 
 This methodology provides a structured approach for comparing tabular, sequential, and hybrid RUL prediction models. XGBoost establishes a non-sequential baseline, GRU evaluates temporal sequence modelling, and the GRU-XGBoost hybrid tests residual correction. Sensitivity analysis examines the effect of GRU hyperparameters, while cross-subset evaluation tests robustness under increasing CMAPSS complexity.
-

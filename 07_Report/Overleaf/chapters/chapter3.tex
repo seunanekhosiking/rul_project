@@ -1,0 +1,334 @@
+\chapter{Methodology}
+
+\section{3.1 Introduction}
+
+This chapter describes the methodology used to evaluate Remaining Useful Life (RUL) prediction models on the NASA CMAPSS turbofan engine degradation dataset. The study follows a reproducible experimental workflow consisting of data acquisition, preprocessing, baseline model development, hybrid model development, parameter sensitivity analysis, and cross-subset robustness evaluation. The main models evaluated are a standalone XGBoost regressor, a standalone Gated Recurrent Unit (GRU) neural network, and a two-stage GRU-XGBoost hybrid model.
+
+The methodology is designed to answer the research questions by comparing predictive accuracy, safety-weighted prediction quality, robustness across CMAPSS subsets, and sensitivity to important model hyperparameters.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/methodology_workflow.png}
+\caption{Figure 3.1: Research methodology workflow from CMAPSS acquisition to reporting}
+\end{figure}
+
+\section{3.2 Dataset}
+
+The study uses the NASA Commercial Modular Aero-Propulsion System Simulation (CMAPSS) dataset. CMAPSS contains simulated run-to-failure trajectories for turbofan engines. Each engine unit is observed over multiple operating cycles until failure. Each row contains the engine unit number, cycle number, three operational settings, and twenty-one sensor measurements.
+
+Four CMAPSS subsets were used:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.23\textwidth}|p{0.23\textwidth}|p{0.23\textwidth}|p{0.23\textwidth}|}
+\caption{Summary for 3.2 Dataset}\\
+\hline
+Subset & Operating Conditions & Fault Modes & Complexity \\
+\hline
+\endfirsthead
+\hline
+Subset & Operating Conditions & Fault Modes & Complexity \\
+\hline
+\endhead
+FD001 & 1 & 1 & Low \\
+\hline
+FD002 & 6 & 1 & Medium \\
+\hline
+FD003 & 1 & 2 & Medium-high \\
+\hline
+FD004 & 6 & 2 & High \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+These subsets allow the study to evaluate model behaviour under increasing operational and fault complexity.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/cmapss_subset_complexity.png}
+\caption{Figure 3.2: CMAPSS subset complexity in terms of operating conditions and fault modes}
+\end{figure}
+
+\section{3.3 Data Acquisition and Organisation}
+
+The CMAPSS dataset was downloaded using a reproducible Python script. The downloaded NASA archive contains a nested compressed file, so the extraction procedure recursively extracts nested zip files and copies the CMAPSS text files into the raw data directory.
+
+The project stores data in the following structure:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for 3.3 Data Acquisition and Organisation}\\
+\hline
+Directory & Purpose \\
+\hline
+\endfirsthead
+\hline
+Directory & Purpose \\
+\hline
+\endhead
+\texttt{03\_Data/Raw} & Original CMAPSS text files \\
+\hline
+\texttt{03\_Data/Processed} & Preprocessed train and validation files \\
+\hline
+\texttt{06\_Results/Tables} & Metrics, result tables, and report summaries \\
+\hline
+\texttt{06\_Results/Figures} & Sensitivity plots and visual outputs \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+\section{3.4 RUL Target Construction}
+
+For each training trajectory, RUL was calculated as the difference between the engine unit's final observed cycle and the current cycle:
+
+\begin{verbatim}
+RUL = max_cycle_for_engine - current_cycle
+\end{verbatim}
+
+The RUL value was capped at 125 cycles. This capped target is commonly used in CMAPSS studies because early-life degradation is often weak or not clearly observable, and an uncapped RUL target can make the model overemphasise long early-life horizons.
+
+\section{3.5 Preprocessing}
+
+Each CMAPSS subset was loaded using the following columns:
+
+\begin{itemize}
+\item engine unit number
+\item cycle number
+\item operational settings 1-3
+\item sensor measurements 1-21
+\end{itemize}
+
+The preprocessing procedure consisted of:
+
+\begin{enumerate}
+\item Loading the selected CMAPSS subset.
+\item Constructing the capped RUL target.
+\item Splitting engine units into training and validation sets.
+\item Standardising feature columns using \texttt{StandardScaler}.
+\item Saving processed tabular files for reproducible experiments.
+\end{enumerate}
+
+The split was performed by engine unit rather than by individual rows. This prevents cycles from the same engine appearing in both training and validation sets, reducing leakage between train and validation data.
+
+The processed row counts were:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.307\textwidth}|p{0.307\textwidth}|p{0.307\textwidth}|}
+\caption{Summary for 3.5 Preprocessing}\\
+\hline
+Subset & Training Rows & Validation Rows \\
+\hline
+\endfirsthead
+\hline
+Subset & Training Rows & Validation Rows \\
+\hline
+\endhead
+FD001 & 16561 & 4070 \\
+\hline
+FD002 & 43464 & 10295 \\
+\hline
+FD003 & 20012 & 4708 \\
+\hline
+FD004 & 49294 & 11955 \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+\section{3.6 Evaluation Metrics}
+
+Three metrics were used to evaluate model performance: Root Mean Square Error (RMSE), Mean Absolute Error (MAE), and the PHM08 asymmetric scoring function.
+
+RMSE penalises large prediction errors more strongly than smaller errors:
+
+\begin{verbatim}
+RMSE = sqrt(mean((actual - predicted)^2))
+\end{verbatim}
+
+MAE measures average absolute error in cycles:
+
+\begin{verbatim}
+MAE = mean(abs(actual - predicted))
+\end{verbatim}
+
+The PHM08 Score is an asymmetric metric commonly used for CMAPSS RUL prediction. It penalises prediction errors differently depending on whether the model predicts too much or too little remaining life. This is important in prognostics because late maintenance recommendations may carry higher safety risk than conservative early predictions.
+
+In this study, lower values are better for all three metrics.
+
+\section{3.7 XGBoost Baseline}
+
+The first baseline model was an XGBoost regressor trained on tabular cycle-level features. The input features consisted of the three operational settings and twenty-one sensor measurements after standardisation. The target variable was capped RUL.
+
+The XGBoost baseline used the following initial configuration:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for 3.7 XGBoost Baseline}\\
+\hline
+Hyperparameter & Value \\
+\hline
+\endfirsthead
+\hline
+Hyperparameter & Value \\
+\hline
+\endhead
+\texttt{n\_estimators} & 300 \\
+\hline
+\texttt{max\_depth} & 6 \\
+\hline
+\texttt{learning\_rate} & 0.05 \\
+\hline
+\texttt{subsample} & 0.8 \\
+\hline
+\texttt{colsample\_bytree} & 0.8 \\
+\hline
+\texttt{objective} & \texttt{reg:squarederror} \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+This baseline provides a non-sequential comparison model. Since XGBoost receives each cycle as a tabular input, it does not explicitly model temporal dependencies across cycles.
+
+\section{3.8 GRU Baseline}
+
+The GRU baseline was implemented as a sequence model. For each engine trajectory, sliding windows of sensor and operational-setting values were generated. Each input sequence was paired with the RUL value at the final cycle of the window.
+
+The initial GRU architecture was:
+
+\begin{center}
+\singlespacing
+\small
+\begin{longtable}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\caption{Summary for 3.8 GRU Baseline}\\
+\hline
+Layer & Configuration \\
+\hline
+\endfirsthead
+\hline
+Layer & Configuration \\
+\hline
+\endhead
+Input & \texttt{(sequence\_length, number\_of\_features)} \\
+\hline
+GRU & 64 units, dropout 0.2 \\
+\hline
+Dense & 32 units, ReLU activation \\
+\hline
+Output & 1 unit, linear RUL prediction \\
+\hline
+\end{longtable}
+\normalsize
+\onehalfspacing
+\end{center}
+
+The model used the Adam optimiser with a learning rate of 0.001 and mean squared error loss. Early stopping monitored validation loss and restored the best weights. Random seeds were fixed to improve reproducibility.
+
+The initial sequence length was 50 cycles. Later sensitivity analysis varied this value.
+
+\section{3.9 GRU-XGBoost Hybrid Model}
+
+The proposed hybrid model was implemented as a two-stage residual correction architecture.
+
+Stage 1 used the GRU model to generate an initial RUL prediction:
+
+\begin{verbatim}
+y_gru = GRU(sequence_window)
+\end{verbatim}
+
+Stage 2 used XGBoost to model the residual error of the GRU:
+
+\begin{verbatim}
+residual = actual_RUL - y_gru
+\end{verbatim}
+
+The XGBoost residual model received the current-cycle tabular features together with the GRU prediction. The final hybrid prediction was calculated as:
+
+\begin{verbatim}
+y_hybrid = y_gru + predicted_residual
+\end{verbatim}
+
+This design tests whether a tree-based model can correct nonlinear residual patterns left by the sequence model.
+
+\section{3.10 Residual Tuning and Shrinkage}
+
+Initial experiments showed that full residual correction could reduce average error slightly while increasing PHM08 Score. Therefore, an additional residual shrinkage experiment was conducted.
+
+Residual shrinkage applies only a proportion of the predicted residual:
+
+\begin{verbatim}
+y_hybrid = y_gru + alpha * predicted_residual
+\end{verbatim}
+
+The tested shrinkage values were:
+
+\begin{verbatim}
+0.00, 0.10, 0.20, 0.30, 0.40, 0.50, 0.75, 1.00
+\end{verbatim}
+
+This experiment evaluates how strongly the residual model should be trusted and whether partial correction improves the balance between RMSE, MAE, and PHM08 Score.
+
+\section{3.11 Parameter Sensitivity Analysis}
+
+Parameter sensitivity analysis was conducted to determine how key hyperparameters affect model performance. The first sensitivity experiments focused on the GRU model because it was the strongest baseline by PHM08 Score.
+
+The sequence-length experiment tested:
+
+\begin{verbatim}
+20, 30, 40, 50, 60, 70, 80
+\end{verbatim}
+
+The GRU-units experiment fixed sequence length at the best observed value of 80 cycles and tested:
+
+\begin{verbatim}
+16, 32, 64, 128
+\end{verbatim}
+
+Each configuration was evaluated using RMSE, MAE, and PHM08 Score on the FD001 validation split. Results were saved in JSON, CSV, and plot formats for reproducibility and reporting.
+
+\section{3.12 Cross-Subset Robustness Evaluation}
+
+To evaluate robustness, XGBoost and GRU baselines were trained and evaluated on all four CMAPSS subsets: FD001, FD002, FD003, and FD004.
+
+The purpose of this evaluation was to determine whether model rankings remain consistent as dataset complexity increases. FD002 and FD004 introduce multiple operating conditions, while FD003 and FD004 introduce multiple fault modes.
+
+Model performance was compared across:
+
+\begin{itemize}
+\item low complexity: FD001
+\item multiple operating conditions: FD002
+\item multiple fault modes: FD003
+\item multiple operating conditions and multiple fault modes: FD004
+\end{itemize}
+
+\section{3.13 Reproducibility}
+
+The project uses a script-based workflow to support reproducibility. All major steps are executed through Python scripts stored under \texttt{09\_Code/Scripts}.
+
+Key reproducibility measures include:
+
+\begin{itemize}
+\item fixed random seed where applicable
+\item saved processed datasets
+\item saved JSON and CSV result files
+\item saved model files for trained baselines
+\item explicit dependency list in \texttt{requirements.txt}
+\item generated report summaries from recorded results
+\end{itemize}
+
+\section{3.14 Summary}
+
+This methodology provides a structured approach for comparing tabular, sequential, and hybrid RUL prediction models. XGBoost establishes a non-sequential baseline, GRU evaluates temporal sequence modelling, and the GRU-XGBoost hybrid tests residual correction. Sensitivity analysis examines the effect of GRU hyperparameters, while cross-subset evaluation tests robustness under increasing CMAPSS complexity.

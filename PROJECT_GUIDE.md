@@ -136,7 +136,15 @@ python 09_Code\Scripts\compile_final_report.py
 
 Output: `07_Report\Drafts\Final_Report_Compiled_Draft.md`
 
-Next recommended step: run the compiler, then review the compiled report for formatting and reference-style requirements.
+Overleaf report generator added:
+
+```powershell
+python 09_Code\Scripts\create_overleaf_report.py
+```
+
+Output: `07_Report\Overleaf\main.tex`
+
+Next recommended step: compile the Overleaf LaTeX report and review formatting.
 
 ## After That
 

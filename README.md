@@ -110,6 +110,12 @@ Compile the full report draft:
 python 09_Code\Scripts\compile_final_report.py
 ```
 
+Create an Overleaf-ready LaTeX report:
+
+```powershell
+python 09_Code\Scripts\create_overleaf_report.py
+```
+
 ## Immediate Research Milestones
 
 1. Complete the reading matrix for 10-15 key papers.

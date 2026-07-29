@@ -19,6 +19,23 @@ The study implements a reproducible Python workflow for data preprocessing, base
 
 The findings demonstrate that RUL model selection depends on metric choice, dataset complexity, and hyperparameter configuration. The study concludes that hybrid residual correction must be tuned carefully and should not be assumed superior without multi-metric and cross-subset evaluation.
 
+## Acknowledgements
+
+I would like to thank my supervisor, Prof. M. Sumbwanyambe, for guidance during the research process. I also acknowledge the University of South Africa for the academic environment in which this work was developed.
+
+## List of Abbreviations
+
+| Abbreviation | Meaning |
+| --- | --- |
+| CMAPSS | Commercial Modular Aero-Propulsion System Simulation |
+| FD | Fault Data subset |
+| GRU | Gated Recurrent Unit |
+| MAE | Mean Absolute Error |
+| PHM | Prognostics and Health Management |
+| RMSE | Root Mean Square Error |
+| RUL | Remaining Useful Life |
+| XGBoost | Extreme Gradient Boosting |
+
 ## Table of Contents
 
 1. Introduction  
@@ -40,4 +57,3 @@ The findings demonstrate that RUL model selection depends on metric choice, data
 ## List of Tables
 
 Key tables are embedded in Chapters 3, 5, and 7.
-

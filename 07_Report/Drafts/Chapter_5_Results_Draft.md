@@ -19,6 +19,8 @@ The GRU baseline substantially outperformed XGBoost on all three metrics. RMSE d
 
 This result indicates that temporal modelling is important for FD001 RUL prediction. XGBoost treats each cycle as a tabular observation, while the GRU receives a sequence of previous cycles and can learn degradation patterns over time.
 
+![Figure 5.1: Validation baseline comparison between XGBoost and GRU across CMAPSS subsets](../../06_Results/Figures/validation_baseline_comparison.png)
+
 ## 5.3 Initial GRU-XGBoost Hybrid Result
 
 The proposed GRU-XGBoost hybrid model was evaluated on FD001. The hybrid used the GRU as the first-stage predictor and XGBoost as a second-stage residual correction model.
@@ -66,6 +68,8 @@ The best RMSE was obtained at shrinkage 0.50, with RMSE 11.1462. The best MAE wa
 
 This result reveals a clear trade-off. Increasing residual correction strength improves MAE and improves RMSE up to a point, but PHM08 Score worsens as correction strength increases. For safety-critical RUL prediction, the plain GRU remains preferable on FD001 when PHM08 Score is prioritised. If RMSE or MAE is prioritised instead, a partially corrected hybrid may be useful.
 
+![Figure 5.2: Residual shrinkage trade-off for the FD001 GRU-XGBoost hybrid model](../../06_Results/Figures/residual_shrinkage_tradeoff.png)
+
 ## 5.6 GRU Sequence-Length Sensitivity
 
 The first GRU sensitivity experiment varied the input sequence length. The tested sequence lengths were 20, 30, 40, 50, 60, 70, and 80 cycles.
@@ -84,7 +88,7 @@ The best sequence length was 80 cycles, which achieved the best RMSE, MAE, and P
 
 The sequence-length result supports the importance of temporal context in GRU-based RUL prediction. Longer windows allowed the model to observe more degradation history and produced better validation performance.
 
-![Figure 5.1: GRU sequence-length sensitivity on FD001](../../06_Results/Figures/sensitivity_gru_sequence_length_FD001.png)
+![Figure 5.3: GRU sequence-length sensitivity on FD001](../../06_Results/Figures/sensitivity_gru_sequence_length_FD001.png)
 
 ## 5.7 GRU-Units Sensitivity
 
@@ -101,7 +105,7 @@ The best RMSE and MAE were achieved with 128 GRU units. However, the best PHM08 
 
 This result shows a metric-dependent model-capacity trade-off. Increasing the number of GRU units from 64 to 128 reduced average prediction error, but worsened the PHM08 Score. This suggests that a larger model may make predictions that are more accurate on average but less favourable under the asymmetric safety-weighted scoring function.
 
-![Figure 5.2: GRU-units sensitivity on FD001](../../06_Results/Figures/sensitivity_gru_units_FD001.png)
+![Figure 5.4: GRU-units sensitivity on FD001](../../06_Results/Figures/sensitivity_gru_units_FD001.png)
 
 ## 5.8 Cross-Subset Robustness Results
 
@@ -136,6 +140,10 @@ An additional benchmark-style evaluation was conducted using the official CMAPSS
 | FD003 | GRU | 100 | 15.0639 | 12.1029 | 365.6365 |
 | FD004 | XGBoost | 248 | 30.0786 | 22.5770 | 8257.7372 |
 | FD004 | GRU | 248 | 31.3834 | 22.1992 | 12589.0282 |
+
+![Figure 5.5: Official CMAPSS test-set comparison between XGBoost and GRU](../../06_Results/Figures/official_test_comparison.png)
+
+![Figure 5.6: Metric-level winning model on the official CMAPSS test sets](../../06_Results/Figures/official_test_metric_winners.png)
 
 On the official FD001 test set, XGBoost achieved slightly better RMSE and MAE. However, GRU achieved the better PHM08 Score. This result is important because it confirms that model ranking depends on the metric. If average error is prioritised, XGBoost is slightly better on this official FD001 test experiment. If safety-weighted asymmetric scoring is prioritised, GRU is better.
 

@@ -1,0 +1,365 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{array}
+\usepackage{stfloats}
+
+\renewcommand{\arraystretch}{1.08}
+
+\begin{document}
+
+\title{A GRU-XGBoost Residual Hybrid for Remaining Useful Life Prediction on NASA CMAPSS Turbofan Degradation Data}
+
+\author{
+\IEEEauthorblockN{Khosi Mafanya}
+\IEEEauthorblockA{
+Department of Electrical and Smart Systems Engineering\\
+University of South Africa\\
+Student Number: 19132379}
+}
+
+\maketitle
+
+\begin{abstract}
+Remaining Useful Life (RUL) prediction is a central task in Prognostics and Health Management because it supports predictive maintenance decisions before functional failure occurs. This paper presents a reproducible data-driven RUL prediction study on the NASA CMAPSS turbofan engine degradation dataset. Three modelling approaches are evaluated: a standalone XGBoost regressor, a standalone Gated Recurrent Unit (GRU) network, and a two-stage GRU-XGBoost residual hybrid. The GRU models temporal degradation patterns using sliding sensor windows, while the XGBoost stage is used either as a tabular baseline or as a residual correction model. Experiments were conducted on FD001-FD004 using validation splits and the official CMAPSS test protocol. The validation results show that the GRU baseline achieved stronger safety-weighted performance than XGBoost across all four subsets by the PHM08 score. On FD001, the GRU reduced validation RMSE from 16.8675 to 11.2358 compared with XGBoost. However, the proposed hybrid did not automatically outperform the GRU. Residual shrinkage improved RMSE and MAE but worsened the PHM08 score, showing a trade-off between average error and asymmetric safety-weighted performance. Official test-set evaluation produced subset-dependent conclusions: FD001 was metric-dependent, FD002 favoured XGBoost, FD003 favoured GRU, and FD004 was mixed. The findings show that hybrid RUL models must be evaluated across metrics, subsets, and hyperparameter settings before being recommended for maintenance decision support.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Remaining Useful Life, CMAPSS, turbofan engine, GRU, XGBoost, predictive maintenance, prognostics and health management.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Predictive maintenance aims to reduce unexpected failures by estimating the future health state of engineering assets. In Prognostics and Health Management (PHM), Remaining Useful Life (RUL) prediction estimates the number of operating cycles that remain before a system reaches failure \cite{jardine2006,si2011,lei2018}. Accurate RUL prediction is important in aircraft engine maintenance because incorrect predictions can lead either to premature component replacement or to unsafe delayed maintenance.
+
+The NASA Commercial Modular Aero-Propulsion System Simulation (CMAPSS) dataset is widely used as a benchmark for turbofan engine RUL prediction \cite{saxena2008dataset,saxena2008damage}. It contains multivariate run-to-failure trajectories under different combinations of operating conditions and fault modes. The four standard subsets, FD001-FD004, provide a useful testbed because they increase in complexity from a single operating condition and fault mode to multiple operating conditions and multiple fault modes.
+
+Machine-learning and deep-learning approaches have both been applied to CMAPSS RUL estimation. Tree-based models such as XGBoost can learn nonlinear relationships in tabular sensor features \cite{chen2016xgboost}. Recurrent neural networks, including Long Short-Term Memory (LSTM) and Gated Recurrent Unit (GRU) networks, are attractive because degradation is naturally sequential \cite{hochreiter1997,cho2014,heimes2008,zheng2017}. Hybrid models may combine complementary strengths: a sequence model can learn temporal degradation, while a tree model can correct residual errors. However, hybridisation does not guarantee superior performance. In safety-sensitive RUL prediction, a model that reduces average error may still perform worse under asymmetric scoring.
+
+This paper evaluates a GRU-XGBoost residual hybrid against standalone GRU and XGBoost baselines. The study is based on a reproducible Python implementation and reports validation-split results, official test-set results, and parameter sensitivity analysis. The main contribution is not only the implementation of the hybrid model, but also the analysis showing when residual correction helps and when it can harm safety-weighted performance.
+
+The paper makes four specific contributions. First, it implements a complete CMAPSS RUL pipeline covering FD001-FD004 preprocessing, tabular modelling, sequential modelling, residual hybrid modelling, sensitivity analysis, and official test evaluation. Second, it compares XGBoost and GRU under both validation-split and official test protocols. Third, it evaluates whether XGBoost residual correction improves a GRU baseline rather than assuming that the hybrid will be superior. Fourth, it analyses the metric-dependent trade-off between RMSE, MAE, and the asymmetric PHM08 score. These contributions are relevant because maintenance decisions are not based only on average numerical accuracy; they also depend on robustness and the practical consequences of late or early RUL predictions.
+
+\section{Related Work}
+Condition-based maintenance and PHM have been studied extensively as approaches for using health monitoring data to support maintenance decisions \cite{jardine2006,vachtsevanos2006,pecht2008}. Reviews of RUL estimation distinguish statistical, machine-learning, and deep-learning methods, and emphasise that model selection depends on data availability, degradation observability, and uncertainty \cite{si2011,lei2018}.
+
+The CMAPSS benchmark was introduced by Saxena and Goebel and later used in the PHM community for comparative RUL evaluation \cite{saxena2008dataset,saxena2008damage,ramasso2014}. The dataset is challenging because engines operate under different conditions and may degrade through different fault modes. As a result, results on FD001 do not necessarily transfer to FD002 or FD004.
+
+Early deep-learning work on CMAPSS showed that recurrent networks can model temporal degradation patterns directly from sensor histories \cite{heimes2008}. LSTM-based RUL prediction later demonstrated strong performance by learning long-term dependencies in engine sequences \cite{zheng2017}. Convolutional neural networks and temporal convolutional approaches have also been used to learn local degradation features from multivariate time series \cite{babu2016,li2018,jayasinghe2018}. GRU networks offer a simpler recurrent structure than LSTM while retaining gated memory, making them useful for sequence modelling when computational cost is a consideration \cite{cho2014}.
+
+XGBoost is a scalable gradient-boosted decision-tree algorithm that performs well on structured tabular data \cite{chen2016xgboost}. For CMAPSS, XGBoost can use operational settings and sensor measurements at each cycle, but it does not explicitly encode temporal sequence history unless engineered features are added. This motivates hybrid approaches in which recurrent networks and tree models are combined. However, the literature also shows that RUL performance depends heavily on preprocessing, evaluation protocol, and the metric used \cite{lei2018,ramasso2014,zhao2017}. Therefore, hybrid claims should be supported by multi-metric and cross-subset evaluation.
+
+Table~\ref{tab:gap} summarises the research positioning in a compact form. The gap addressed in this paper is the controlled evaluation of a residual GRU-XGBoost design under metric-sensitive and subset-sensitive conditions.
+
+\begin{table}[!t]
+\caption{Compact Positioning of This Study}
+\label{tab:gap}
+\centering
+\scriptsize
+\begin{tabular}{p{0.24\linewidth}p{0.34\linewidth}p{0.32\linewidth}}
+\toprule
+Method Family & Main Value & Role in This Paper\\
+\midrule
+Statistical PHM & Interpretable degradation reasoning & Motivates RUL estimation context\\
+Tree-based ML & Nonlinear tabular learning & XGBoost baseline and residual stage\\
+Recurrent DL & Temporal sensor-history modelling & GRU baseline model\\
+Hybrid RUL & Combines complementary learners & Tested as GRU-XGBoost correction\\
+\bottomrule
+\end{tabular}
+\normalsize
+\end{table}
+
+\section{Dataset and Preprocessing}
+The CMAPSS dataset contains simulated turbofan engine degradation trajectories. Each record contains an engine identifier, cycle number, three operational settings, and twenty-one sensor measurements. The four subsets used in this study are summarised in Table~\ref{tab:cmapss}.
+
+\begin{table}[!t]
+\caption{CMAPSS Subset Characteristics}
+\label{tab:cmapss}
+\centering
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+Subset & Conditions & Fault Modes & Complexity\\
+\midrule
+FD001 & 1 & 1 & Low\\
+FD002 & 6 & 1 & Medium\\
+FD003 & 1 & 2 & Medium-high\\
+FD004 & 6 & 2 & High\\
+\bottomrule
+\end{tabular}
+\normalsize
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/cmapss_subset_complexity.png}
+\caption{Relative CMAPSS subset complexity by operating conditions and fault modes.}
+\label{fig:complexity}
+\end{figure}
+
+For training trajectories, the RUL target was calculated as the difference between the final cycle of each engine and the current cycle. The target was capped at 125 cycles to reduce the effect of weakly informative early-life data, a common CMAPSS practice. Features were standardised using statistics fitted on the training split only. Training and validation sets were split by engine unit rather than by row to reduce leakage from the same trajectory appearing in both sets.
+
+For GRU models, sliding windows were generated from each engine trajectory. A sequence window contains a fixed number of historical cycles, and the target corresponds to the RUL at the final cycle of the window. Initial baseline experiments used a sequence length of 50 cycles, while sensitivity analysis evaluated longer and shorter windows.
+
+The engine-level validation split produced the processed row counts shown in Table~\ref{tab:preprocess}. These counts are important because they show the differing training scale of the subsets. FD002 and FD004 contain many more rows than FD001 and FD003, but they are also more difficult because the models must separate degradation behaviour from operating-condition variation.
+
+\begin{table}[!t]
+\caption{Processed Validation-Split Row Counts}
+\label{tab:preprocess}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+Subset & Training Rows & Validation Rows\\
+\midrule
+FD001 & 16561 & 4070\\
+FD002 & 43464 & 10295\\
+FD003 & 20012 & 4708\\
+FD004 & 49294 & 11955\\
+\bottomrule
+\end{tabular}
+\normalsize
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/methodology_workflow.png}
+\caption{Experimental workflow from CMAPSS data acquisition to report generation.}
+\label{fig:workflow}
+\end{figure}
+
+\section{Model Design}
+\subsection{Implementation Pipeline}
+The implementation was organised as a script-based reproducible workflow. Data loading, RUL construction, feature scaling, and path constants were implemented in reusable modules under the project source package. Separate scripts were used for preprocessing, baseline training, hybrid training, residual tuning, sensitivity analysis, official test evaluation, result summarisation, and report-figure generation. This organisation ensured that the numerical results reported in this paper were taken from saved JSON and CSV artifacts rather than manually recalculated during writing.
+
+The main experimental artifacts were stored in predictable project directories: raw data in \texttt{03\_Data/Raw}, processed data in \texttt{03\_Data/Processed}, trained models in \texttt{04\_Model\_Development}, result tables in \texttt{06\_Results/Tables}, and figures in \texttt{06\_Results/Figures}. This structure supports reproducibility and makes it possible to rerun individual stages without rebuilding the entire project.
+
+\subsection{XGBoost Baseline}
+The XGBoost baseline used standardised operational settings and sensor measurements as tabular input features. It was trained with squared-error regression using 300 estimators, maximum depth of 6, learning rate of 0.05, subsample ratio of 0.8, and column sampling ratio of 0.8. This baseline represents a strong non-sequential model.
+
+\subsection{GRU Baseline}
+The GRU baseline used sequence windows of CMAPSS features. The architecture consisted of a GRU layer, a dense hidden layer with ReLU activation, and a linear output neuron for RUL regression. The model was trained using the Adam optimiser \cite{kingma2014} and mean squared error loss. Early stopping was used where applicable, and random seeds were fixed to improve reproducibility.
+
+The GRU design was selected because it provides gated temporal memory with fewer gates than LSTM. This makes it attractive for a study that must compare temporal modelling, hybrid correction, and sensitivity behaviour within a manageable experimental workflow. The model receives a tensor of shape \texttt{sequence length} by \texttt{number of features}; therefore, increasing sequence length directly increases the amount of degradation history available to the recurrent layer.
+
+\subsection{GRU-XGBoost Residual Hybrid}
+The hybrid model used two stages. First, the GRU generated an initial RUL prediction from the sequence window:
+\begin{equation}
+\hat{y}_{GRU}=f_{GRU}(X_{1:t}).
+\end{equation}
+The residual was then calculated as
+\begin{equation}
+r=y-\hat{y}_{GRU}.
+\end{equation}
+Second, an XGBoost model was trained to predict this residual using final-cycle tabular features and the GRU prediction. The final prediction was
+\begin{equation}
+\hat{y}_{hybrid}=\hat{y}_{GRU}+\hat{r}_{XGB}.
+\end{equation}
+To reduce over-correction, residual shrinkage was also evaluated:
+\begin{equation}
+\hat{y}_{hybrid}=\hat{y}_{GRU}+\alpha\hat{r}_{XGB},
+\end{equation}
+where $\alpha$ controls the correction strength.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/hybrid_architecture.png}
+\caption{Two-stage GRU-XGBoost residual correction architecture.}
+\label{fig:hybrid}
+\end{figure}
+
+\section{Evaluation Metrics}
+Three metrics were used. RMSE penalises large errors:
+\begin{equation}
+RMSE=\sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat{y}_i)^2}.
+\end{equation}
+MAE measures average absolute error:
+\begin{equation}
+MAE=\frac{1}{n}\sum_{i=1}^{n}|y_i-\hat{y}_i|.
+\end{equation}
+The PHM08 score is an asymmetric prognostic score used in CMAPSS benchmarking \cite{saxena2008damage,ramasso2014}. Lower values are better for all three metrics. Because RMSE, MAE, and PHM08 score emphasise different error properties, all three were reported.
+
+Using multiple metrics is necessary because the metrics can rank models differently. RMSE gives high weight to large errors, MAE reflects average absolute deviation, and PHM08 reflects asymmetric prognostic penalty. In maintenance decision support, the best model is therefore not necessarily the one with the smallest MAE. A method that slightly improves average error may still be less desirable if it increases the asymmetric score.
+
+\section{Results}
+\subsection{Validation Baseline Comparison}
+Table~\ref{tab:validation} summarises validation performance across FD001-FD004. GRU outperformed XGBoost on FD001, FD002, and FD003 across RMSE, MAE, and PHM08 score. On FD004, XGBoost achieved slightly better RMSE and MAE, while GRU achieved a better PHM08 score.
+
+\begin{table*}[!t]
+\caption{Validation Performance Across CMAPSS Subsets}
+\label{tab:validation}
+\centering
+\footnotesize
+\begin{tabular}{llrrr}
+\toprule
+Subset & Model & RMSE & MAE & PHM08 Score\\
+\midrule
+FD001 & XGBoost & 16.8675 & 12.1346 & 32826.6165\\
+FD001 & GRU & 11.2358 & 8.5036 & 5886.8071\\
+FD002 & XGBoost & 19.7141 & 14.3863 & 163871.0354\\
+FD002 & GRU & 19.1051 & 14.1151 & 98304.1361\\
+FD003 & XGBoost & 15.8481 & 10.6171 & 44314.0582\\
+FD003 & GRU & 11.0741 & 7.8815 & 7225.0725\\
+FD004 & XGBoost & 19.6920 & 13.8464 & 173018.2425\\
+FD004 & GRU & 19.8218 & 14.5256 & 162084.1400\\
+\bottomrule
+\end{tabular}
+\normalsize
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/validation_baseline_comparison.png}
+\caption{Validation baseline comparison across CMAPSS subsets.}
+\label{fig:validation}
+\end{figure}
+
+\subsection{Hybrid and Residual Shrinkage}
+On FD001, the seeded GRU baseline achieved RMSE 11.2358, MAE 8.5036, and PHM08 score 5886.8071. The initial GRU-XGBoost hybrid achieved RMSE 11.7302, MAE 8.4971, and PHM08 score 7986.1865. Thus, the hybrid slightly improved MAE but worsened RMSE and PHM08 score.
+
+Residual tuning showed that a conservative XGBoost residual model could reduce RMSE to 11.2223 and MAE to 8.1767, but its PHM08 score remained worse than the GRU baseline. Shrinkage analysis showed a clearer trade-off. A shrinkage value of 0.50 achieved the best RMSE of 11.1462, while the best PHM08 score occurred at $\alpha=0.00$, which corresponds to the plain GRU.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/residual_shrinkage_tradeoff.png}
+\caption{Residual shrinkage trade-off on FD001.}
+\label{fig:shrinkage}
+\end{figure}
+
+\subsection{GRU Sensitivity Analysis}
+Sequence-length sensitivity showed that longer windows improved FD001 performance. Sequence length 80 achieved RMSE 10.6523, MAE 7.9783, and PHM08 score 4152.9596, outperforming shorter windows. GRU-units sensitivity showed that 128 units achieved the best RMSE and MAE, while 64 units achieved the best PHM08 score. This indicates that a larger model can reduce average error but may worsen safety-weighted error.
+
+\begin{table}[!t]
+\caption{FD001 GRU Hyperparameter Sensitivity Summary}
+\label{tab:sensitivity}
+\centering
+\scriptsize
+\begin{tabular}{lrrrr}
+\toprule
+Experiment & Best & RMSE & MAE & Score\\
+\midrule
+Seq. length & 80 & 10.6523 & 7.9783 & 4152.9596\\
+Units RMSE & 128 & 10.1359 & 7.1543 & 5038.9119\\
+Units Score & 64 & 10.6523 & 7.9783 & 4152.9596\\
+\bottomrule
+\end{tabular}
+\normalsize
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/sensitivity_gru_sequence_length_FD001.png}
+\caption{GRU sequence-length sensitivity on FD001.}
+\label{fig:seqsens}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/sensitivity_gru_units_FD001.png}
+\caption{GRU-units sensitivity on FD001.}
+\label{fig:unitsens}
+\end{figure}
+
+The sequence-length experiment also shows that the commonly used baseline sequence length of 50 was not the best setting in this implementation. While sequence length 50 achieved a PHM08 score of 5886.8071 in the seeded baseline, increasing the window to 80 reduced the score to 4152.9596. This suggests that longer degradation histories contained useful temporal information that was not fully visible in shorter windows. However, longer windows reduce the number of available training sequences for engines with short trajectories, so the improvement is not guaranteed for every dataset.
+
+The GRU-units experiment shows that model capacity and metric choice interact. A 128-unit GRU obtained the best RMSE and MAE, but the PHM08 score worsened compared with 64 units. This is consistent with the broader finding that average-error optimisation and asymmetric prognostic scoring can disagree.
+
+\subsection{Official Test-Set Evaluation}
+Official CMAPSS test-set evaluation used the truncated test trajectories and the provided RUL labels. Table~\ref{tab:official} shows that official test conclusions differed from validation conclusions. FD001 was metric-dependent: XGBoost achieved slightly better RMSE and MAE, while GRU achieved better PHM08 score. FD002 favoured XGBoost across all metrics. FD003 favoured GRU across all metrics. FD004 was mixed, with XGBoost better by RMSE and PHM08 score and GRU slightly better by MAE.
+
+\begin{table*}[!t]
+\caption{Official CMAPSS Test-Set Performance}
+\label{tab:official}
+\centering
+\footnotesize
+\begin{tabular}{llrrrr}
+\toprule
+Subset & Model & Test Units & RMSE & MAE & PHM08 Score\\
+\midrule
+FD001 & XGBoost & 100 & 17.8593 & 13.0812 & 766.5482\\
+FD001 & GRU & 100 & 17.9830 & 13.7899 & 494.0451\\
+FD002 & XGBoost & 259 & 29.0047 & 20.6039 & 10208.6793\\
+FD002 & GRU & 259 & 35.3960 & 23.8744 & 56606.4785\\
+FD003 & XGBoost & 100 & 21.7736 & 16.5118 & 2212.0561\\
+FD003 & GRU & 100 & 15.0639 & 12.1029 & 365.6365\\
+FD004 & XGBoost & 248 & 30.0786 & 22.5770 & 8257.7372\\
+FD004 & GRU & 248 & 31.3834 & 22.1992 & 12589.0282\\
+\bottomrule
+\end{tabular}
+\normalsize
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/official_test_comparison.png}
+\caption{Official test-set comparison between XGBoost and GRU.}
+\label{fig:official}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/official_test_metric_winners.png}
+\caption{Winning model by metric on the official CMAPSS test sets.}
+\label{fig:winners}
+\end{figure}
+
+\section{Discussion}
+The validation results support the value of temporal modelling. GRU models generally performed better than XGBoost because they used sensor histories rather than isolated cycle-level observations. This was especially clear on FD001 and FD003, where operating conditions are consistent. FD002 and FD004 were harder because multiple operating conditions introduce additional variation that may require subset-specific tuning or operating-condition-aware modelling.
+
+The hybrid results provide a more nuanced conclusion. The GRU-XGBoost residual model did not automatically outperform the GRU baseline. This is important because hybrid architectures are often assumed to be superior due to model complementarity. In this study, residual correction improved some average-error metrics but worsened the PHM08 score. Since the PHM08 score is asymmetric and safety-relevant, this suggests that residual correction can introduce errors that are undesirable for maintenance decision-making.
+
+The difference between validation and official test results also matters. Validation splits evaluate held-out engine trajectories from the training distribution, whereas the official test protocol evaluates truncated trajectories with final RUL labels. The FD002 and FD004 official results indicate that the FD001-selected GRU configuration may not transfer well to subsets with six operating conditions. This supports the need for cross-subset evaluation before making broad model claims.
+
+\subsection{Engineering Implications}
+The results have direct implications for predictive maintenance model selection. If the maintenance objective prioritises average RUL error, a tuned residual hybrid may be acceptable because it reduced RMSE and MAE on FD001. If the objective prioritises asymmetric prognostic risk, the standalone GRU is preferable in the FD001 validation experiments because it produced the lowest PHM08 score. This difference matters in engineering maintenance because an apparently small numerical improvement in MAE may not justify a larger safety-weighted penalty.
+
+The official test results further suggest that operating-condition complexity should be treated as a modelling issue rather than only as a dataset property. FD002 and FD004 contain six operating conditions, and the GRU configuration selected from FD001 did not transfer cleanly to these official test subsets. In a deployed system, this would motivate operating-regime normalisation, condition-aware models, subset-specific tuning, or domain adaptation before relying on one configuration across all operating environments.
+
+From an engineering perspective, the most useful outcome of the study is therefore not a single universal winner, but a decision rule for model use. For lower-complexity operating regimes similar to FD001 and FD003, the GRU is a strong candidate because it consistently captures temporal degradation behaviour. For multi-condition regimes similar to FD002 and FD004, the result suggests that tabular models should not be dismissed, especially when they can exploit operating-setting variables directly. A practical maintenance platform could therefore use the GRU as the primary temporal model, while retaining XGBoost as a diagnostic comparator or as a subset-specific model where operating-condition variation dominates the signal.
+
+The residual hybrid should also be interpreted as a controllable correction mechanism rather than a guaranteed improvement. The shrinkage factor behaves like a trust parameter for the residual model. When $\alpha$ is low, the system behaves close to the GRU and preserves its safety-weighted behaviour. When $\alpha$ is high, the XGBoost residual stage has more influence and can reduce average error, but it may also introduce corrections that are penalised by PHM08. This suggests that future hybrid deployment should tune residual correction using the metric that matches the maintenance policy, rather than using RMSE alone.
+
+\subsection{Threats to Validity}
+Several threats to validity remain. First, neural network training is stochastic, and although seeds were fixed where possible, small numerical differences may occur across software versions or hardware. Second, the validation split was engine-based, but a different split could produce different metric values. Third, the official test evaluation used a GRU configuration selected from FD001 sensitivity analysis; therefore, FD002 and FD004 official GRU results should not be interpreted as the best possible GRU performance on those subsets. Fourth, the hybrid model was explored most deeply on FD001. Extending residual shrinkage and residual tuning to FD002-FD004 would strengthen the generality of the hybrid conclusion.
+
+External validity is also limited because CMAPSS is simulated. Real turbofan maintenance data may include sensor faults, missing data, maintenance interventions, variable sampling, and operational behaviours not present in the benchmark. The results are therefore most useful as controlled benchmark evidence rather than direct proof of industrial readiness.
+
+Another validity concern is that the official test trajectories provide one final RUL label per engine, while the validation split evaluates many cycle-level predictions. These two protocols answer related but different questions. Validation-split evaluation measures how well the model predicts RUL throughout held-out degradation trajectories. Official test evaluation measures how well the model estimates the final RUL of truncated trajectories. The disagreement between these protocols is therefore informative rather than contradictory: it shows that a robust RUL study should report both when possible.
+
+\subsection{Reproducibility}
+The study was designed so that the report tables and figures are traceable to project artifacts. Validation and official test metrics were stored as JSON files, sensitivity experiments were stored as JSON and CSV files, and figures were generated from the recorded values. The workflow can be rerun using the preprocessing, training, evaluation, sensitivity, and report-generation scripts. This reduces the risk of inconsistent reporting and supports future extension of the work.
+
+\section{Conclusion}
+This paper presented a reproducible CMAPSS RUL prediction study using XGBoost, GRU, and a GRU-XGBoost residual hybrid. The GRU baseline was strong under validation evaluation and achieved the best PHM08 score across all four CMAPSS validation subsets. The hybrid model showed that residual correction can improve RMSE and MAE after tuning, but may worsen asymmetric safety-weighted performance. Official test-set evaluation produced subset-dependent rankings, demonstrating that conclusions depend on the evaluation protocol, metric, and dataset complexity.
+
+Future work should tune GRU and hybrid configurations separately for FD002 and FD004, evaluate additional temporal architectures such as LSTM, temporal convolutional networks and Transformers, and study model compression, inference latency, and edge deployment for practical predictive maintenance systems.
+
+\section*{Acknowledgment}
+The author thanks the University of South Africa and the project supervisor for guidance during the research process. AI-assisted writing tools were used to support language refinement and formatting; all experimental results and technical claims were checked against the project implementation outputs.
+
+\begin{thebibliography}{00}
+\bibitem{jardine2006} A. K. S. Jardine, D. Lin, and D. Banjevic, ``A review on machinery diagnostics and prognostics implementing condition-based maintenance,'' \emph{Mechanical Systems and Signal Processing}, vol. 20, no. 7, pp. 1483--1510, 2006.
+\bibitem{si2011} X.-S. Si, W. Wang, C.-H. Hu, and D.-H. Zhou, ``Remaining useful life estimation: A review on the statistical data driven approaches,'' \emph{European Journal of Operational Research}, vol. 213, no. 1, pp. 1--14, 2011.
+\bibitem{vachtsevanos2006} G. Vachtsevanos, F. Lewis, M. Roemer, A. Hess, and B. Wu, \emph{Intelligent Fault Diagnosis and Prognosis for Engineering Systems}. Hoboken, NJ, USA: Wiley, 2006.
+\bibitem{pecht2008} M. G. Pecht, \emph{Prognostics and Health Management of Electronics}. Hoboken, NJ, USA: Wiley, 2008.
+\bibitem{lei2018} Y. Lei, N. Li, L. Guo, N. Li, T. Yan, and J. Lin, ``Machinery health prognostics: A systematic review from data acquisition to RUL prediction,'' \emph{Mechanical Systems and Signal Processing}, vol. 104, pp. 799--834, 2018.
+\bibitem{saxena2008dataset} A. Saxena and K. Goebel, ``Turbofan engine degradation simulation data set,'' NASA Prognostics Data Repository, NASA Ames Research Center, 2008.
+\bibitem{saxena2008damage} A. Saxena, K. Goebel, D. Simon, and N. Eklund, ``Damage propagation modeling for aircraft engine run-to-failure simulation,'' in \emph{Proc. International Conference on Prognostics and Health Management}, 2008.
+\bibitem{ramasso2014} E. Ramasso and A. Saxena, ``Performance benchmarking and analysis of prognostic methods for CMAPSS datasets,'' \emph{International Journal of Prognostics and Health Management}, 2014.
+\bibitem{hochreiter1997} S. Hochreiter and J. Schmidhuber, ``Long short-term memory,'' \emph{Neural Computation}, vol. 9, no. 8, pp. 1735--1780, 1997.
+\bibitem{cho2014} K. Cho \emph{et al.}, ``Learning phrase representations using RNN encoder-decoder for statistical machine translation,'' in \emph{Proc. EMNLP}, 2014.
+\bibitem{kingma2014} D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' arXiv:1412.6980, 2014.
+\bibitem{heimes2008} F. O. Heimes, ``Recurrent neural networks for remaining useful life estimation,'' in \emph{Proc. International Conference on Prognostics and Health Management}, 2008.
+\bibitem{zheng2017} J. Zheng, K. Ristovski, A. Farahat, and C. Gupta, ``Long short-term memory network for remaining useful life estimation,'' in \emph{Proc. IEEE International Conference on Prognostics and Health Management}, 2017.
+\bibitem{babu2016} G. S. Babu, P. Zhao, and X.-L. Li, ``Deep convolutional neural network based regression approach for estimation of remaining useful life,'' in \emph{Proc. Database Systems for Advanced Applications}, 2016, pp. 214--228.
+\bibitem{li2018} X. Li, Q. Ding, and J.-Q. Sun, ``Remaining useful life estimation in prognostics using deep convolution neural networks,'' \emph{Reliability Engineering \& System Safety}, vol. 172, pp. 1--11, 2018.
+\bibitem{jayasinghe2018} L. Jayasinghe, T. Samarasinghe, C. Yuen, J. C. N. Low, and S. S. Ge, ``Temporal convolutional memory networks for remaining useful life estimation of industrial machinery,'' arXiv:1810.05644, 2018.
+\bibitem{chen2016xgboost} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, 2016, pp. 785--794.
+\bibitem{zhao2017} Z. Zhao, B. Liang, X. Wang, and W. Lu, ``Remaining useful life prediction of aircraft engine based on degradation pattern learning,'' \emph{Reliability Engineering \& System Safety}, vol. 164, pp. 74--83, 2017.
+\end{thebibliography}
+
+\end{document}

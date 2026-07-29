@@ -65,9 +65,10 @@ The study includes:
 - residual shrinkage analysis,
 - GRU sequence-length sensitivity,
 - GRU-units sensitivity,
-- cross-subset robustness evaluation.
+- cross-subset robustness evaluation,
+- official CMAPSS test-set evaluation using the provided test trajectories and RUL labels.
 
-The current stage does not yet include official test-set benchmarking, pruning, quantisation, or latency evaluation. These are identified as future work.
+The current stage does not yet include pruning, quantisation, or latency evaluation. These are identified as future work.
 
 ## 1.7 Significance of the Study
 
@@ -89,6 +90,8 @@ Third, a GRU-XGBoost hybrid was implemented. The GRU generated initial RUL predi
 
 Fourth, sensitivity analysis was performed for GRU sequence length and GRU units. Finally, XGBoost and GRU were compared across FD001-FD004.
 
+The study also included an official CMAPSS test-set evaluation to compare validation-split findings with the benchmark-style protocol based on truncated test trajectories and final RUL labels.
+
 ## 1.9 Structure of the Report
 
 The remainder of the report is organised as follows:
@@ -108,4 +111,3 @@ Chapter 7 concludes the study and presents future work.
 ## 1.10 Summary
 
 This chapter introduced the research problem, aim, objectives, questions, scope, significance, and report structure. The study investigates RUL prediction on the NASA CMAPSS dataset using XGBoost, GRU, and a GRU-XGBoost hybrid model. The central focus is not only predictive accuracy but also parameter sensitivity, metric-dependent behaviour, and robustness across dataset complexity.
-
